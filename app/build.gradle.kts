@@ -23,10 +23,13 @@ fun fetchGitCommitHash(): String {
 }
 
 val gitCommitHash = fetchGitCommitHash()
-// Bump the version on every CI build so each APK is distinguishable and upgradable.
+// Each CI build gets a unique versionCode, but versionName must stay a clean
+// three-part number: the app parses it as major.minor.point, and any suffix
+// (e.g. "0.16.2-r12") makes the point field parse as 0, so the About page shows
+// 0.16.0 and the app falsely prompts an update.
 val ciBuildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
 val effectiveVersionCode = 47 + ciBuildNumber
-val effectiveVersionName = "0.16.2-r$ciBuildNumber"
+val effectiveVersionName = "0.16.3"
 val keyProps = Properties()
 val releaseKeyPropsFile: File = rootProject.file("signature/keystore_release.properties")
 val debugKeyPropsFile: File = rootProject.file("signature/keystore.properties")
