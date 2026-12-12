@@ -17,6 +17,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.ExperimentalMaterialApi
@@ -36,9 +37,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
@@ -54,6 +57,7 @@ import me.ash.reader.ui.ext.collectAsStateValue
 import me.ash.reader.ui.ext.showToast
 import me.ash.reader.ui.page.adaptive.ArticleListReaderViewModel
 import me.ash.reader.ui.page.adaptive.NavigationAction
+import me.ash.reader.ui.page.adaptive.ReadingListCount
 import me.ash.reader.ui.page.adaptive.ReaderState
 import me.ash.reader.ui.page.home.reading.tts.TtsButton
 
@@ -75,6 +79,7 @@ fun ReadingPage(
     val isPullToSwitchArticleEnabled = LocalPullToSwitchArticle.current.value
     val readingUiState = viewModel.readingUiState.collectAsStateValue()
     val readerState = viewModel.readerStateStateFlow.collectAsStateValue()
+    val readingListCount = viewModel.readingListCount.collectAsStateValue()
     val boldCharacters = LocalReadingBoldCharacters.current
     val coroutineScope = rememberCoroutineScope()
 
@@ -106,8 +111,44 @@ fun ReadingPage(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         content = { paddings ->
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        // Gesture lives on the stable root Box, independent of toolbar
+                        // visibility and of the reader's vertical scroll containers, so it
+                        // keeps working even when the toolbar is auto-hidden.
+                        .swipeToSwitchArticle(
+                            onSwipeToNext = {
+                                if (!isSwipeSwitching) {
+                                    readerState.nextArticle?.let {
+                                        val (id, index) = it
+                                        isSwipeSwitching = true
+                                        onLoadArticle(id, index)
+                                    }
+                                }
+                            },
+                            onSwipeToPrevious = {
+                                if (!isSwipeSwitching) {
+                                    readerState.previousArticle?.let {
+                                        val (id, index) = it
+                                        isSwipeSwitching = true
+                                        onLoadArticle(id, index)
+                                    }
+                                }
+                            },
+                        ),
+            ) {
                 if (readerState.articleId != null) {
+                    // Read/unread count badge — always visible regardless of toolbar state.
+                    ReadingCountBadge(
+                        count = readingListCount,
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 60.dp)
+                                .zIndex(2f),
+                    )
                     TopBar(
                         isShow = isShowToolBar,
                         isScrolled = showTopDivider,
@@ -288,35 +329,14 @@ fun ReadingPage(
                                     ) {
                                         Content(
                                             modifier =
-                                                Modifier
-                                                    .pullToLoad(
-                                                        state = state,
-                                                        onScroll = { f ->
-                                                            if (abs(f) > 2f)
-                                                                isReaderScrollingDown = f < 0f
-                                                        },
-                                                        enabled = isPullToSwitchArticleEnabled,
-                                                    )
-                                                    .swipeToSwitchArticle(
-                                                        onSwipeToNext = {
-                                                            if (!isSwipeSwitching) {
-                                                                readerState.nextArticle?.let {
-                                                                    val (id, index) = it
-                                                                    isSwipeSwitching = true
-                                                                    onLoadArticle(id, index)
-                                                                }
-                                                            }
-                                                        },
-                                                        onSwipeToPrevious = {
-                                                            if (!isSwipeSwitching) {
-                                                                readerState.previousArticle?.let {
-                                                                    val (id, index) = it
-                                                                    isSwipeSwitching = true
-                                                                    onLoadArticle(id, index)
-                                                                }
-                                                            }
-                                                        },
-                                                    ),
+                                                Modifier.pullToLoad(
+                                                    state = state,
+                                                    onScroll = { f ->
+                                                        if (abs(f) > 2f)
+                                                            isReaderScrollingDown = f < 0f
+                                                    },
+                                                    enabled = isPullToSwitchArticleEnabled,
+                                                ),
                                             contentPadding = paddings,
                                             content = content.text ?: "",
                                             feedName = feedName,
