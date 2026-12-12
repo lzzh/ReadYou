@@ -23,6 +23,10 @@ fun fetchGitCommitHash(): String {
 }
 
 val gitCommitHash = fetchGitCommitHash()
+// Bump the version on every CI build so each APK is distinguishable and upgradable.
+val ciBuildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
+val effectiveVersionCode = 47 + ciBuildNumber
+val effectiveVersionName = "0.16.2-r$ciBuildNumber"
 val keyProps = Properties()
 val releaseKeyPropsFile: File = rootProject.file("signature/keystore_release.properties")
 val debugKeyPropsFile: File = rootProject.file("signature/keystore.properties")
@@ -42,8 +46,8 @@ android {
         applicationId = "me.ash.reader"
         minSdk = 26
         targetSdk = 34
-        versionCode = 47
-        versionName = "0.16.2"
+        versionCode = effectiveVersionCode
+        versionName = effectiveVersionName
 
         buildConfigField(
             "String",
