@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -138,6 +139,9 @@ fun TopBar(
                         ) {
                             sharedContent.share(context, title, link)
                         }
+                        // Reserve space on the right for the always-visible reading
+                        // count badge, so the toolbar icons shift left and never overlap it.
+                        Spacer(modifier = Modifier.width(112.dp))
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 )
