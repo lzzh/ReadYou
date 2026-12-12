@@ -9,7 +9,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -78,6 +80,9 @@ fun ReadingPage(
 
     var isReaderScrollingDown by remember { mutableStateOf(false) }
     var showFullScreenImageViewer by remember { mutableStateOf(false) }
+    var isSwipeSwitching by remember { mutableStateOf(false) }
+
+    LaunchedEffect(readerState.articleId) { isSwipeSwitching = false }
 
     var currentImageData by remember { mutableStateOf(ImageData()) }
 
@@ -123,51 +128,90 @@ fun ReadingPage(
                     AnimatedContent(
                         targetState = readerState,
                         transitionSpec = {
+                            val isNextArticle =
+                                initialState.nextArticle?.articleId == targetState.articleId
+                            val isPreviousArticle =
+                                initialState.previousArticle?.articleId == targetState.articleId
+                            val isArticleSwitch = initialState.articleId != targetState.articleId
                             val direction =
                                 when {
-                                    initialState.nextArticle?.articleId == targetState.articleId ->
-                                        UPWARD
-                                    initialState.previousArticle?.articleId ==
-                                        targetState.articleId -> DOWNWARD
-                                    initialState.articleId == targetState.articleId -> {
+                                    isNextArticle -> UPWARD
+                                    isPreviousArticle -> DOWNWARD
+                                    else ->
                                         when (targetState.content) {
                                             is ReaderState.Description -> DOWNWARD
                                             else -> UPWARD
                                         }
-                                    }
-
-                                    else -> UPWARD
                                 }
                             val exit = 100
                             val enter = exit * 2
-                            (slideInVertically(
-                                initialOffsetY = { (it * 0.2f * direction).toInt() },
-                                animationSpec =
-                                    spring(
-                                        dampingRatio = .9f,
-                                        stiffness = Spring.StiffnessLow,
-                                        visibilityThreshold = IntOffset.VisibilityThreshold,
-                                    ),
-                            ) +
-                                fadeIn(
-                                    tween(
-                                        delayMillis = exit,
-                                        durationMillis = enter,
-                                        easing = LinearOutSlowInEasing,
-                                    )
-                                )) togetherWith
-                                (slideOutVertically(
-                                    targetOffsetY = { (it * -0.2f * direction).toInt() },
+                            // Article switches slide horizontally to match the swipe gesture.
+                            // Content (description/full text) switches keep the original vertical slide.
+                            if (isArticleSwitch) {
+                                (slideInHorizontally(
+                                    initialOffsetX = { (it * 0.2f * direction).toInt() },
                                     animationSpec =
                                         spring(
-                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                            dampingRatio = .9f,
                                             stiffness = Spring.StiffnessLow,
                                             visibilityThreshold = IntOffset.VisibilityThreshold,
                                         ),
                                 ) +
-                                    fadeOut(
-                                        tween(durationMillis = exit, easing = FastOutLinearInEasing)
-                                    ))
+                                    fadeIn(
+                                        tween(
+                                            delayMillis = exit,
+                                            durationMillis = enter,
+                                            easing = LinearOutSlowInEasing,
+                                        )
+                                    )) togetherWith
+                                    (slideOutHorizontally(
+                                        targetOffsetX = { (it * -0.2f * direction).toInt() },
+                                        animationSpec =
+                                            spring(
+                                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                                stiffness = Spring.StiffnessLow,
+                                                visibilityThreshold = IntOffset.VisibilityThreshold,
+                                            ),
+                                    ) +
+                                        fadeOut(
+                                            tween(
+                                                durationMillis = exit,
+                                                easing = FastOutLinearInEasing,
+                                            )
+                                        ))
+                            } else {
+                                (slideInVertically(
+                                    initialOffsetY = { (it * 0.2f * direction).toInt() },
+                                    animationSpec =
+                                        spring(
+                                            dampingRatio = .9f,
+                                            stiffness = Spring.StiffnessLow,
+                                            visibilityThreshold = IntOffset.VisibilityThreshold,
+                                        ),
+                                ) +
+                                    fadeIn(
+                                        tween(
+                                            delayMillis = exit,
+                                            durationMillis = enter,
+                                            easing = LinearOutSlowInEasing,
+                                        )
+                                    )) togetherWith
+                                    (slideOutVertically(
+                                        targetOffsetY = { (it * -0.2f * direction).toInt() },
+                                        animationSpec =
+                                            spring(
+                                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                                stiffness = Spring.StiffnessLow,
+                                                visibilityThreshold = IntOffset.VisibilityThreshold,
+                                            ),
+                                    ) +
+                                        fadeOut(
+                                            tween(
+                                                durationMillis = exit,
+                                                easing = FastOutLinearInEasing,
+                                            )
+                                        ))
+                            }
                         },
                         label = "",
                     ) {
@@ -244,14 +288,35 @@ fun ReadingPage(
                                     ) {
                                         Content(
                                             modifier =
-                                                Modifier.pullToLoad(
-                                                    state = state,
-                                                    onScroll = { f ->
-                                                        if (abs(f) > 2f)
-                                                            isReaderScrollingDown = f < 0f
-                                                    },
-                                                    enabled = isPullToSwitchArticleEnabled,
-                                                ),
+                                                Modifier
+                                                    .pullToLoad(
+                                                        state = state,
+                                                        onScroll = { f ->
+                                                            if (abs(f) > 2f)
+                                                                isReaderScrollingDown = f < 0f
+                                                        },
+                                                        enabled = isPullToSwitchArticleEnabled,
+                                                    )
+                                                    .swipeToSwitchArticle(
+                                                        onSwipeToNext = {
+                                                            if (!isSwipeSwitching) {
+                                                                readerState.nextArticle?.let {
+                                                                    val (id, index) = it
+                                                                    isSwipeSwitching = true
+                                                                    onLoadArticle(id, index)
+                                                                }
+                                                            }
+                                                        },
+                                                        onSwipeToPrevious = {
+                                                            if (!isSwipeSwitching) {
+                                                                readerState.previousArticle?.let {
+                                                                    val (id, index) = it
+                                                                    isSwipeSwitching = true
+                                                                    onLoadArticle(id, index)
+                                                                }
+                                                            }
+                                                        },
+                                                    ),
                                             contentPadding = paddings,
                                             content = content.text ?: "",
                                             feedName = feedName,
