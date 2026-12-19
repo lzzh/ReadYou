@@ -431,8 +431,22 @@ constructor(
             }
         }
 
+        val articles = items.filterIsInstance<ArticleFlowItem.Article>()
+        val position =
+            articles.indexOfFirst { it.articleWithFeed.article.id == currentId }
+                .takeIf { it >= 0 }
+                ?.plus(1)
+        val unread = articles.count { diffMapHolder.checkIfUnread(it.articleWithFeed) }
+
         Timber.d("$previousArticle, $nextArticle, $listIndex")
-        return copy(nextArticle = nextArticle, previousArticle = previousArticle, listIndex = index)
+        return copy(
+            nextArticle = nextArticle,
+            previousArticle = previousArticle,
+            listIndex = index,
+            articlePosition = position,
+            totalArticles = articles.size.takeIf { it > 0 },
+            unreadCount = unread,
+        )
     }
 
     fun downloadImage(
@@ -463,6 +477,9 @@ data class ReaderState(
     val publishedDate: Date = Date(0L),
     val content: ContentState = Loading,
     val listIndex: Int? = null,
+    val articlePosition: Int? = null,
+    val totalArticles: Int? = null,
+    val unreadCount: Int? = null,
     val nextArticle: PrefetchResult? = null,
     val previousArticle: PrefetchResult? = null,
 ) {

@@ -110,6 +110,9 @@ fun ReadingPage(
                         link = readerState.link,
                         onClick = { bringToTop = true },
                         navigationAction = navigationAction,
+                        articlePosition = readerState.articlePosition,
+                        totalArticles = readerState.totalArticles,
+                        unreadCount = readerState.unreadCount,
                         onNavButtonClick = onNavAction,
                         onNavigateToStylePage = onNavigateToStylePage,
                     )
