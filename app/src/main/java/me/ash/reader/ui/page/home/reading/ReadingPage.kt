@@ -9,12 +9,15 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.ExperimentalMaterialApi
@@ -34,9 +37,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
@@ -52,6 +57,7 @@ import me.ash.reader.ui.ext.collectAsStateValue
 import me.ash.reader.ui.ext.showToast
 import me.ash.reader.ui.page.adaptive.ArticleListReaderViewModel
 import me.ash.reader.ui.page.adaptive.NavigationAction
+import me.ash.reader.ui.page.adaptive.ReadingListCount
 import me.ash.reader.ui.page.adaptive.ReaderState
 import me.ash.reader.ui.page.home.reading.tts.TtsButton
 
@@ -73,11 +79,15 @@ fun ReadingPage(
     val isPullToSwitchArticleEnabled = LocalPullToSwitchArticle.current.value
     val readingUiState = viewModel.readingUiState.collectAsStateValue()
     val readerState = viewModel.readerStateStateFlow.collectAsStateValue()
+    val readingListCount = viewModel.readingListCount.collectAsStateValue()
     val boldCharacters = LocalReadingBoldCharacters.current
     val coroutineScope = rememberCoroutineScope()
 
     var isReaderScrollingDown by remember { mutableStateOf(false) }
     var showFullScreenImageViewer by remember { mutableStateOf(false) }
+    var isSwipeSwitching by remember { mutableStateOf(false) }
+
+    LaunchedEffect(readerState.articleId) { isSwipeSwitching = false }
 
     var currentImageData by remember { mutableStateOf(ImageData()) }
 
@@ -101,7 +111,34 @@ fun ReadingPage(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         content = { paddings ->
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        // Gesture lives on the stable root Box, independent of toolbar
+                        // visibility and of the reader's vertical scroll containers, so it
+                        // keeps working even when the toolbar is auto-hidden.
+                        .swipeToSwitchArticle(
+                            onSwipeToNext = {
+                                if (!isSwipeSwitching) {
+                                    readerState.nextArticle?.let {
+                                        val (id, index) = it
+                                        isSwipeSwitching = true
+                                        onLoadArticle(id, index)
+                                    }
+                                }
+                            },
+                            onSwipeToPrevious = {
+                                if (!isSwipeSwitching) {
+                                    readerState.previousArticle?.let {
+                                        val (id, index) = it
+                                        isSwipeSwitching = true
+                                        onLoadArticle(id, index)
+                                    }
+                                }
+                            },
+                        ),
+            ) {
                 if (readerState.articleId != null) {
                     TopBar(
                         isShow = isShowToolBar,
@@ -110,9 +147,7 @@ fun ReadingPage(
                         link = readerState.link,
                         onClick = { bringToTop = true },
                         navigationAction = navigationAction,
-                        articlePosition = readerState.articlePosition,
-                        totalArticles = readerState.totalArticles,
-                        unreadCount = readerState.unreadCount,
+                        readingListCount = readingListCount,
                         onNavButtonClick = onNavAction,
                         onNavigateToStylePage = onNavigateToStylePage,
                     )
@@ -126,51 +161,90 @@ fun ReadingPage(
                     AnimatedContent(
                         targetState = readerState,
                         transitionSpec = {
+                            val isNextArticle =
+                                initialState.nextArticle?.articleId == targetState.articleId
+                            val isPreviousArticle =
+                                initialState.previousArticle?.articleId == targetState.articleId
+                            val isArticleSwitch = initialState.articleId != targetState.articleId
                             val direction =
                                 when {
-                                    initialState.nextArticle?.articleId == targetState.articleId ->
-                                        UPWARD
-                                    initialState.previousArticle?.articleId ==
-                                        targetState.articleId -> DOWNWARD
-                                    initialState.articleId == targetState.articleId -> {
+                                    isNextArticle -> UPWARD
+                                    isPreviousArticle -> DOWNWARD
+                                    else ->
                                         when (targetState.content) {
                                             is ReaderState.Description -> DOWNWARD
                                             else -> UPWARD
                                         }
-                                    }
-
-                                    else -> UPWARD
                                 }
                             val exit = 100
                             val enter = exit * 2
-                            (slideInVertically(
-                                initialOffsetY = { (it * 0.2f * direction).toInt() },
-                                animationSpec =
-                                    spring(
-                                        dampingRatio = .9f,
-                                        stiffness = Spring.StiffnessLow,
-                                        visibilityThreshold = IntOffset.VisibilityThreshold,
-                                    ),
-                            ) +
-                                fadeIn(
-                                    tween(
-                                        delayMillis = exit,
-                                        durationMillis = enter,
-                                        easing = LinearOutSlowInEasing,
-                                    )
-                                )) togetherWith
-                                (slideOutVertically(
-                                    targetOffsetY = { (it * -0.2f * direction).toInt() },
+                            // Article switches slide horizontally to match the swipe gesture.
+                            // Content (description/full text) switches keep the original vertical slide.
+                            if (isArticleSwitch) {
+                                (slideInHorizontally(
+                                    initialOffsetX = { (it * 0.2f * direction).toInt() },
                                     animationSpec =
                                         spring(
-                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                            dampingRatio = .9f,
                                             stiffness = Spring.StiffnessLow,
                                             visibilityThreshold = IntOffset.VisibilityThreshold,
                                         ),
                                 ) +
-                                    fadeOut(
-                                        tween(durationMillis = exit, easing = FastOutLinearInEasing)
-                                    ))
+                                    fadeIn(
+                                        tween(
+                                            delayMillis = exit,
+                                            durationMillis = enter,
+                                            easing = LinearOutSlowInEasing,
+                                        )
+                                    )) togetherWith
+                                    (slideOutHorizontally(
+                                        targetOffsetX = { (it * -0.2f * direction).toInt() },
+                                        animationSpec =
+                                            spring(
+                                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                                stiffness = Spring.StiffnessLow,
+                                                visibilityThreshold = IntOffset.VisibilityThreshold,
+                                            ),
+                                    ) +
+                                        fadeOut(
+                                            tween(
+                                                durationMillis = exit,
+                                                easing = FastOutLinearInEasing,
+                                            )
+                                        ))
+                            } else {
+                                (slideInVertically(
+                                    initialOffsetY = { (it * 0.2f * direction).toInt() },
+                                    animationSpec =
+                                        spring(
+                                            dampingRatio = .9f,
+                                            stiffness = Spring.StiffnessLow,
+                                            visibilityThreshold = IntOffset.VisibilityThreshold,
+                                        ),
+                                ) +
+                                    fadeIn(
+                                        tween(
+                                            delayMillis = exit,
+                                            durationMillis = enter,
+                                            easing = LinearOutSlowInEasing,
+                                        )
+                                    )) togetherWith
+                                    (slideOutVertically(
+                                        targetOffsetY = { (it * -0.2f * direction).toInt() },
+                                        animationSpec =
+                                            spring(
+                                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                                stiffness = Spring.StiffnessLow,
+                                                visibilityThreshold = IntOffset.VisibilityThreshold,
+                                            ),
+                                    ) +
+                                        fadeOut(
+                                            tween(
+                                                durationMillis = exit,
+                                                easing = FastOutLinearInEasing,
+                                            )
+                                        ))
+                            }
                         },
                         label = "",
                     ) {

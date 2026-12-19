@@ -265,6 +265,21 @@ constructor(
     private val _readerState: MutableStateFlow<ReaderState> = MutableStateFlow(ReaderState())
     val readerStateStateFlow = _readerState.asStateFlow()
 
+    private val _readingListCount = MutableStateFlow(ReadingListCount())
+    val readingListCount: StateFlow<ReadingListCount> = _readingListCount.asStateFlow()
+
+    /**
+     * Recalculate the unread/read counts for the current article list snapshot.
+     * Called on init, on article switch and on read-status changes so the badge stays fresh.
+     */
+    private fun refreshReadingListCount() {
+        val items =
+            articleListUseCase.itemSnapshotList.filterIsInstance<ArticleFlowItem.Article>()
+        val unread = items.count { diffMapHolder.checkIfUnread(it.articleWithFeed) }
+        _readingListCount.value =
+            ReadingListCount(total = items.size, unread = unread, read = items.size - unread)
+    }
+
     private val currentArticle: Article?
         get() = readingUiState.value.articleWithFeed?.article
 
@@ -313,6 +328,7 @@ constructor(
                         .renderContent(this)
                 }
             }
+            refreshReadingListCount()
         }
     }
 
@@ -375,6 +391,7 @@ constructor(
         _readingUiState.update {
             it.copy(isUnread = diffMapHolder.checkIfUnread(it.articleWithFeed!!))
         }
+        refreshReadingListCount()
     }
 
     fun updateStarredStatus(isStarred: Boolean) {
@@ -431,22 +448,8 @@ constructor(
             }
         }
 
-        val articles = items.filterIsInstance<ArticleFlowItem.Article>()
-        val position =
-            articles.indexOfFirst { it.articleWithFeed.article.id == currentId }
-                .takeIf { it >= 0 }
-                ?.plus(1)
-        val unread = articles.count { diffMapHolder.checkIfUnread(it.articleWithFeed) }
-
         Timber.d("$previousArticle, $nextArticle, $listIndex")
-        return copy(
-            nextArticle = nextArticle,
-            previousArticle = previousArticle,
-            listIndex = index,
-            articlePosition = position,
-            totalArticles = articles.size.takeIf { it > 0 },
-            unreadCount = unread,
-        )
+        return copy(nextArticle = nextArticle, previousArticle = previousArticle, listIndex = index)
     }
 
     fun downloadImage(
@@ -461,6 +464,12 @@ constructor(
 }
 
 data class FlowUiState(val pagerData: PagerData, val nextFilterState: FilterState? = null)
+
+data class ReadingListCount(
+    val total: Int = 0,
+    val unread: Int = 0,
+    val read: Int = 0,
+)
 
 data class ReadingUiState(
     val articleWithFeed: ArticleWithFeed? = null,
@@ -477,9 +486,6 @@ data class ReaderState(
     val publishedDate: Date = Date(0L),
     val content: ContentState = Loading,
     val listIndex: Int? = null,
-    val articlePosition: Int? = null,
-    val totalArticles: Int? = null,
-    val unreadCount: Int? = null,
     val nextArticle: PrefetchResult? = null,
     val previousArticle: PrefetchResult? = null,
 ) {
