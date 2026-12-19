@@ -49,6 +49,7 @@ import me.ash.reader.infrastructure.preference.LocalSharedContent
 import me.ash.reader.infrastructure.preference.ReadingPageTonalElevationPreference
 import me.ash.reader.ui.component.base.FeedbackIconButton
 import me.ash.reader.ui.page.adaptive.NavigationAction
+import me.ash.reader.ui.page.adaptive.ReadingListCount
 
 private val sizeSpec = spring<IntSize>(stiffness = 700f)
 
@@ -60,6 +61,7 @@ fun TopBar(
     title: String? = "",
     link: String? = "",
     navigationAction: NavigationAction,
+    readingListCount: ReadingListCount = ReadingListCount(),
     onClick: (() -> Unit)? = null,
     onNavButtonClick: (NavigationAction) -> Unit = {},
     onNavigateToStylePage: () -> Unit,
@@ -123,6 +125,7 @@ fun TopBar(
                         }
                     },
                     actions = {
+                        ReadingCountBadge(count = readingListCount)
                         FeedbackIconButton(
                             modifier = Modifier.size(22.dp),
                             imageVector = Icons.Outlined.Palette,
@@ -139,9 +142,6 @@ fun TopBar(
                         ) {
                             sharedContent.share(context, title, link)
                         }
-                        // Reserve space on the right for the always-visible reading
-                        // count badge, so the toolbar icons shift left and never overlap it.
-                        Spacer(modifier = Modifier.width(112.dp))
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 )

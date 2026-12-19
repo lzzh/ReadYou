@@ -140,15 +140,6 @@ fun ReadingPage(
                         ),
             ) {
                 if (readerState.articleId != null) {
-                    // Read/unread count badge — always visible regardless of toolbar state.
-                    ReadingCountBadge(
-                        count = readingListCount,
-                        modifier =
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = 60.dp)
-                                .zIndex(2f),
-                    )
                     TopBar(
                         isShow = isShowToolBar,
                         isScrolled = showTopDivider,
@@ -156,6 +147,7 @@ fun ReadingPage(
                         link = readerState.link,
                         onClick = { bringToTop = true },
                         navigationAction = navigationAction,
+                        readingListCount = readingListCount,
                         onNavButtonClick = onNavAction,
                         onNavigateToStylePage = onNavigateToStylePage,
                     )
