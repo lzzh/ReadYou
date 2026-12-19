@@ -19,9 +19,9 @@ import me.ash.reader.ui.page.adaptive.ReadingListCount
 
 /**
  * A small, always-visible badge showing the current list's read/unread counts.
- * It lives inside the top app bar's actions row, so layout reserves its real
- * width and it can never overlap the palette/share buttons, however wide the
- * counts get.
+ * It overlays the reading page root so it stays visible in full-screen mode;
+ * the top bar reserves its measured width, so it never overlaps the
+ * palette/share buttons however wide the counts get.
  */
 @Composable
 fun ReadingCountBadge(

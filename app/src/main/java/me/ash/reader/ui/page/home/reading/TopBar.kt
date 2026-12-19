@@ -49,7 +49,6 @@ import me.ash.reader.infrastructure.preference.LocalSharedContent
 import me.ash.reader.infrastructure.preference.ReadingPageTonalElevationPreference
 import me.ash.reader.ui.component.base.FeedbackIconButton
 import me.ash.reader.ui.page.adaptive.NavigationAction
-import me.ash.reader.ui.page.adaptive.ReadingListCount
 
 private val sizeSpec = spring<IntSize>(stiffness = 700f)
 
@@ -61,7 +60,7 @@ fun TopBar(
     title: String? = "",
     link: String? = "",
     navigationAction: NavigationAction,
-    readingListCount: ReadingListCount = ReadingListCount(),
+    badgeReserveWidth: androidx.compose.ui.unit.Dp = 0.dp,
     onClick: (() -> Unit)? = null,
     onNavButtonClick: (NavigationAction) -> Unit = {},
     onNavigateToStylePage: () -> Unit,
@@ -125,7 +124,6 @@ fun TopBar(
                         }
                     },
                     actions = {
-                        ReadingCountBadge(count = readingListCount)
                         FeedbackIconButton(
                             modifier = Modifier.size(22.dp),
                             imageVector = Icons.Outlined.Palette,
@@ -142,6 +140,10 @@ fun TopBar(
                         ) {
                             sharedContent.share(context, title, link)
                         }
+                        // Reserve exactly the count badge's measured width so
+                        // the icons shift left and never go under the badge,
+                        // however many digits the counts have.
+                        Spacer(modifier = Modifier.width(badgeReserveWidth))
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 )

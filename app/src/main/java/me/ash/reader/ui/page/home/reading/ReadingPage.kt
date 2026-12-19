@@ -36,7 +36,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntOffset
@@ -86,6 +88,10 @@ fun ReadingPage(
     var isReaderScrollingDown by remember { mutableStateOf(false) }
     var showFullScreenImageViewer by remember { mutableStateOf(false) }
     var isSwipeSwitching by remember { mutableStateOf(false) }
+    // Measured width of the count badge, so the top bar can reserve exactly
+    // that much space and its icons never slide under the badge.
+    var badgeWidthPx by remember { mutableStateOf(0) }
+    val badgeWidth = with(LocalDensity.current) { badgeWidthPx.toDp() }
 
     LaunchedEffect(readerState.articleId) { isSwipeSwitching = false }
 
@@ -140,6 +146,18 @@ fun ReadingPage(
                         ),
             ) {
                 if (readerState.articleId != null) {
+                    // Always-visible count badge: stays on screen in full-screen
+                    // (toolbar hidden) mode. The top bar reserves its measured
+                    // width, so it never overlaps the palette/share buttons.
+                    ReadingCountBadge(
+                        count = readingListCount,
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 60.dp, end = 12.dp)
+                                .zIndex(2f)
+                                .onSizeChanged { badgeWidthPx = it.width },
+                    )
                     TopBar(
                         isShow = isShowToolBar,
                         isScrolled = showTopDivider,
@@ -147,7 +165,7 @@ fun ReadingPage(
                         link = readerState.link,
                         onClick = { bringToTop = true },
                         navigationAction = navigationAction,
-                        readingListCount = readingListCount,
+                        badgeReserveWidth = badgeWidth + 12.dp,
                         onNavButtonClick = onNavAction,
                         onNavigateToStylePage = onNavigateToStylePage,
                     )
